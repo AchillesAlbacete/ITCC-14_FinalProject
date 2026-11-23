@@ -51,7 +51,17 @@ Freight-Flow Express is a parcel logistics web app for Cagayan de Oro: customers
 
 ## Run locally
 
-Prerequisites: **Node.js 20+** and a **MongoDB** server listening on `mongodb://127.0.0.1:27017` (or set `MONGODB_URI`).
+### Quick start (Lab PC without MongoDB)
+If MongoDB is not installed on your lab computer, run the in-memory version:
+```bash
+cd backend
+npm install
+npm run start:memory
+```
+This starts the server on port 3000 with a throwaway in-memory MongoDB (data is discarded on exit). First run downloads `mongod` (~800 MB).
+
+### Standard run (with MongoDB)
+Prerequisites: **Node.js 20+** and a **MongoDB** server listening on `mongodb://127.0.0.1:27017` (or set `MONGODB_URI` env var).
 
 ```bash
 cd backend
@@ -59,21 +69,25 @@ npm install
 npm start
 ```
 
-Open **http://localhost:3000** — Express serves the frontend, so `index.html` loads directly. On first start the database `freight_flow` is seeded automatically (only into empty collections, so restarts never duplicate data).
+Open **http://localhost:3000** — Express serves the frontend, so `index.html` loads directly. On first start, the `freight_flow` database is seeded automatically (only into empty collections, so restarts never duplicate data).
 
+### Available commands
 | Command | What it does |
 | --- | --- |
-| `npm start` | Start the server on port 3000 (`PORT` env to change) |
-| `npm run start:memory` | Same, but with a throwaway in-memory MongoDB — no MongoDB install needed (first run downloads a `mongod` binary, ~800 MB) |
-| `npm run seed` / `npm run seed:reset` | Seed empty collections / wipe everything and reseed |
-| `npm test` | Run the API business-rule tests |
+| `npm start` | Start the server on port 3000 (use `PORT` env to override) |
+| `npm run start:memory` | Same as `npm start` but with in-memory DB — no MongoDB needed |
+| `npm run dev` | Watch mode for development (auto-restart on file changes) |
+| `npm run seed` | Seed empty collections with Cagayan de Oro sample data |
+| `npm run seed:reset` | Wipe everything and reseed (useful after schema changes) |
+| `npm test` | Run all API business-rule integration tests |
 
-Configuration (optional, see `backend/.env.example`): `PORT`, `MONGODB_URI`.
+Configuration (optional, see `backend/.env.example`): `PORT`, `MONGODB_URI`, `USE_MEMORY_DB`.
 
-> If you previously ran the old `BackendITCC33` server, your local `freight_flow` database may hold documents in the old schema. Run `npm run seed:reset` to start clean.
+> **Troubleshooting:** If MongoDB is running but the server fails to connect, check the URI in `.env` or just run `npm run start:memory` for the demo.
 
 ## Using the app
 
+### Browser (web UI)
 The API is reachable at `/api`, `/api/v1` (the OpenAPI server URL) and as root aliases (`/customers`, `/bookings`, `/payments`, `/parcels`, `/branches`, `/staff`, `/complaints`).
 
 The top-bar **Customer | Manager | Courier | CSR** switcher changes the active demo role and jumps to that role's page. You can also sign in from `index.html`:
@@ -86,6 +100,24 @@ The top-bar **Customer | Manager | Courier | CSR** switcher changes the active d
 | CSR | Liza Macaraeg (staff 8) | `complaints.html` |
 
 Other seeded logins: `juan.delacruz@email.com`, `ana.reyes@email.com`, `orders@kagayantech.ph` (E-Commerce), `logistics@mindanaorelief.org` (Non-Profit).
+
+### Postman Collection (API testing)
+A complete Postman Collection is included at `docs/FreightFlow_Postman_Collection.json`. It contains organized folders with all endpoints, sample payloads, and business-rule test cases:
+
+**To import and use in Postman:**
+1. Open **Postman** → **File** → **Import**
+2. Select `docs/FreightFlow_Postman_Collection.json`
+3. Make sure the `baseUrl` variable is set to `http://localhost:3000/api`
+4. Use the folders to test each module:
+   - **Auth & Customers:** login, CRUD customers across account types (Retail, E-Commerce, Non-Profit)
+   - **Branches & Staff:** CRUD branches and staff; test `409 Conflict` when deleting branch with dependent bookings
+   - **Bookings:** create/cancel/filter bookings
+   - **1:1 Payments & Void:** create payments (auto-confirms bookings), void payments (auto-reverts bookings)
+   - **Parcels & Delivery Team:** sequential parcel status transitions with tracking codes (`FF-TRK-XXXXXX`), assign couriers
+   - **Complaints:** create/resolve/dismiss complaints, test CSR assignment
+   - **Health & Diagnostics:** verify the API is responding
+
+Each request is pre-filled with sample data and descriptions. Modify the JSON bodies or variables as needed.
 
 ### Business rules enforced by the API
 

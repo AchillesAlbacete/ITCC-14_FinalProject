@@ -1,0 +1,425 @@
+{
+  "info": {
+    "name": "Freight-Flow Express API",
+    "description": "Complete REST API for the Freight-Flow Express parcel logistics system (ITCC 14 & ITCC 33). Aligned with docs/openapi.yaml.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Auth & Customers",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"]},
+            "body": {"mode": "raw", "raw": "{\"email\": \"maria.santos@email.com\", \"password\": \"password123\"}"}
+          }
+        },
+        {
+          "name": "Get All Customers",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/customers", "host": ["{{baseUrl}}"], "path": ["customers"]}
+          }
+        },
+        {
+          "name": "Get Customer by ID",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/customers/502", "host": ["{{baseUrl}}"], "path": ["customers", "502"]}
+          }
+        },
+        {
+          "name": "Create Retail Customer",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/customers", "host": ["{{baseUrl}}"], "path": ["customers"]},
+            "body": {"mode": "raw", "raw": "{\"account_type\": \"Retail\", \"name\": \"New Retail Customer\", \"first_name\": \"New\", \"last_name\": \"Customer\", \"contact_info\": \"new@example.com · +63-917-555-9999\", \"address\": \"123 Test St, Cagayan de Oro City\"}"}
+          }
+        },
+        {
+          "name": "Create E-Commerce Customer",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/customers", "host": ["{{baseUrl}}"], "path": ["customers"]},
+            "body": {"mode": "raw", "raw": "{\"account_type\": \"E-Commerce\", \"name\": \"Test Online Store\", \"store_name\": \"Test Shop Online\", \"business_registration_number\": \"DTI-2026-999999\", \"contact_info\": \"orders@testshop.ph\", \"address\": \"Unit 5 Limketkai Center, Cagayan de Oro City\", \"return_address_override\": \"Warehouse X, Carmen, Cagayan de Oro City\"}"}
+          }
+        },
+        {
+          "name": "Create Non-Profit Customer",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/customers", "host": ["{{baseUrl}}"], "path": ["customers"]},
+            "body": {"mode": "raw", "raw": "{\"account_type\": \"Non-Profit\", \"name\": \"Test Relief Organization\", \"tax_exempt_status\": true, \"charity_registration_number\": \"SEC-CN202499999\", \"contact_info\": \"hello@testrelief.org\", \"address\": \"99 Relief Ave, Cagayan de Oro City\", \"donor_reference_codes\": [\"DON-2026-TEST\"]  }"}
+          }
+        },
+        {
+          "name": "Update Customer",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/customers/502", "host": ["{{baseUrl}}"], "path": ["customers", "502"]},
+            "body": {"mode": "raw", "raw": "{\"contact_info\": \"updated.email@example.com · +63-917-555-0101\"}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Branches & Staff",
+      "item": [
+        {
+          "name": "Get All Branches",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/branches", "host": ["{{baseUrl}}"], "path": ["branches"]}
+          }
+        },
+        {
+          "name": "Get Branch by ID",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/branches/12", "host": ["{{baseUrl}}"], "path": ["branches", "12"]}
+          }
+        },
+        {
+          "name": "Create Branch",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/branches", "host": ["{{baseUrl}}"], "path": ["branches"]},
+            "body": {"mode": "raw", "raw": "{\"branch_name\": \"New Test Branch\", \"address\": \"999 Test Ave, Cagayan de Oro City\", \"contact_info\": \"+63-88-999-9999\"}"}
+          }
+        },
+        {
+          "name": "Update Branch",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/branches/12", "host": ["{{baseUrl}}"], "path": ["branches", "12"]},
+            "body": {"mode": "raw", "raw": "{\"contact_info\": \"+63-88-999-8888\"}"}
+          }
+        },
+        {
+          "name": "Delete Branch (409 if has dependent bookings)",
+          "request": {
+            "method": "DELETE",
+            "url": {"raw": "{{baseUrl}}/branches/12", "host": ["{{baseUrl}}"], "path": ["branches", "12"]}
+          }
+        },
+        {
+          "name": "Get All Staff",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/staff", "host": ["{{baseUrl}}"], "path": ["staff"]}
+          }
+        },
+        {
+          "name": "Get Staff by ID",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/staff/1", "host": ["{{baseUrl}}"], "path": ["staff", "1"]}
+          }
+        },
+        {
+          "name": "Create Staff",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/staff", "host": ["{{baseUrl}}"], "path": ["staff"]},
+            "body": {"mode": "raw", "raw": "{\"branch_id\": 12, \"name\": \"New Test Courier\", \"role\": \"Courier\", \"permission_level\": \"Staff\"}"}
+          }
+        },
+        {
+          "name": "Update Staff",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/staff/4", "host": ["{{baseUrl}}"], "path": ["staff", "4"]},
+            "body": {"mode": "raw", "raw": "{\"name\": \"Jerome Salvador Updated\"}"}
+          }
+        },
+        {
+          "name": "Delete Staff (409 if has active deliveries)",
+          "request": {
+            "method": "DELETE",
+            "url": {"raw": "{{baseUrl}}/staff/4", "host": ["{{baseUrl}}"], "path": ["staff", "4"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bookings",
+      "item": [
+        {
+          "name": "Get All Bookings",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]}
+          }
+        },
+        {
+          "name": "Get Booking by ID",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/bookings/1001", "host": ["{{baseUrl}}"], "path": ["bookings", "1001"]}
+          }
+        },
+        {
+          "name": "Create Booking (Pending)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/bookings", "host": ["{{baseUrl}}"], "path": ["bookings"]},
+            "body": {"mode": "raw", "raw": "{\"customer_id\": 502, \"branch_id\": 12}"}
+          }
+        },
+        {
+          "name": "Cancel Pending Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/bookings/1003", "host": ["{{baseUrl}}"], "path": ["bookings", "1003"]},
+            "body": {"mode": "raw", "raw": "{\"booking_status\": \"Cancelled\"}"}
+          }
+        },
+        {
+          "name": "Filter Bookings by Status",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/bookings?status=Confirmed", "host": ["{{baseUrl}}"], "path": ["bookings"], "query": [{"key": "status", "value": "Confirmed"}]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "1:1 Payments & Void",
+      "item": [
+        {
+          "name": "Get All Payments",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/payments", "host": ["{{baseUrl}}"], "path": ["payments"]}
+          }
+        },
+        {
+          "name": "Get Payment by ID",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/payments/1", "host": ["{{baseUrl}}"], "path": ["payments", "1"]}
+          }
+        },
+        {
+          "name": "Create Payment (Paid) for Booking",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/payments", "host": ["{{baseUrl}}"], "path": ["payments"]},
+            "body": {"mode": "raw", "raw": "{\"booking_id\": 1003, \"amount\": 120.20, \"payment_method\": \"GCash\", \"payment_status\": \"Paid\"}"}
+          }
+        },
+        {
+          "name": "Void Payment (Reverts Booking to Pending)",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/payments/1/void", "host": ["{{baseUrl}}"], "path": ["payments", "1", "void"]},
+            "body": {"mode": "raw", "raw": "{}"}
+          }
+        },
+        {
+          "name": "Delete Payment",
+          "request": {
+            "method": "DELETE",
+            "url": {"raw": "{{baseUrl}}/payments/2", "host": ["{{baseUrl}}"], "path": ["payments", "2"]}
+          }
+        },
+        {
+          "name": "409 Test: Duplicate Booking Payment",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/payments", "host": ["{{baseUrl}}"], "path": ["payments"]},
+            "body": {"mode": "raw", "raw": "{\"booking_id\": 1001, \"amount\": 150.50, \"payment_method\": \"Card\", \"payment_status\": \"Paid\"}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Parcels & Delivery Team",
+      "item": [
+        {
+          "name": "Get All Parcels",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/parcels", "host": ["{{baseUrl}}"], "path": ["parcels"]}
+          }
+        },
+        {
+          "name": "Get Parcel by ID",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/parcels/1", "host": ["{{baseUrl}}"], "path": ["parcels", "1"]}
+          }
+        },
+        {
+          "name": "Get Parcel by Tracking Code (FF-TRK-XXXXXX)",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/parcels?tracking_code=FF-TRK-0001", "host": ["{{baseUrl}}"], "path": ["parcels"], "query": [{"key": "tracking_code", "value": "FF-TRK-0001"}]}
+          }
+        },
+        {
+          "name": "Create Parcel (Pending)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/parcels", "host": ["{{baseUrl}}"], "path": ["parcels"]},
+            "body": {"mode": "raw", "raw": "{\"booking_id\": 1001, \"description\": \"Electronics package\", \"weight_kg\": 2.5, \"recipient_name\": \"Juan Dela Cruz\", \"recipient_address\": \"45 Tiano Bros St, Cagayan de Oro City\"}"}
+          }
+        },
+        {
+          "name": "Update Parcel Status (Pending → Booked)",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/parcels/1", "host": ["{{baseUrl}}"], "path": ["parcels", "1"]},
+            "body": {"mode": "raw", "raw": "{\"parcel_status\": \"Booked\"}"}
+          }
+        },
+        {
+          "name": "Update Parcel Status (Booked → In Transit)",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/parcels/1", "host": ["{{baseUrl}}"], "path": ["parcels", "1"]},
+            "body": {"mode": "raw", "raw": "{\"parcel_status\": \"In Transit\"}"}
+          }
+        },
+        {
+          "name": "Update Parcel Status (In Transit → Out for Delivery)",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}},
+            "url": {"raw": "{{baseUrl}}/parcels/1", "host": ["{{baseUrl}}"], "path": ["parcels", "1"]},
+            "body": {"mode": "raw", "raw": "{\"parcel_status\": \"Out for Delivery\"}"}
+          }
+        },
+        {
+          "name": "Update Parcel Status (Out for Delivery → Delivered)",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/parcels/1", "host": ["{{baseUrl}}"], "path": ["parcels", "1"]},
+            "body": {"mode": "raw", "raw": "{\"parcel_status\": \"Delivered\"}"}
+          }
+        },
+        {
+          "name": "Assign Courier to Parcel (via DeliveryTeam)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/parcels/1/delivery-team", "host": ["{{baseUrl}}"], "path": ["parcels", "1", "delivery-team"]},
+            "body": {"mode": "raw", "raw": "{\"staff_id\": 4}"}
+          }
+        },
+        {
+          "name": "409 Test: Modify Delivered Parcel",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/parcels/2", "host": ["{{baseUrl}}"], "path": ["parcels", "2"]},
+            "body": {"mode": "raw", "raw": "{\"description\": \"Updated description\"}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Complaints",
+      "item": [
+        {
+          "name": "Get All Complaints",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/complaints", "host": ["{{baseUrl}}"], "path": ["complaints"]}
+          }
+        },
+        {
+          "name": "Get Complaint by ID",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/complaints/1", "host": ["{{baseUrl}}"], "path": ["complaints", "1"]}
+          }
+        },
+        {
+          "name": "Create Complaint (Delivery Issue)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/complaints", "host": ["{{baseUrl}}"], "path": ["complaints"]},
+            "body": {"mode": "raw", "raw": "{\"parcel_id\": 1, \"customer_id\": 502, \"category\": \"Delivery Issue\", \"description\": \"Package arrived late\"}"}
+          }
+        },
+        {
+          "name": "Create Complaint (Damaged Item)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/complaints", "host": ["{{baseUrl}}"], "path": ["complaints"]},
+            "body": {"mode": "raw", "raw": "{\"parcel_id\": 2, \"customer_id\": 503, \"category\": \"Damaged Item\", \"description\": \"Package contents damaged during transit\"}"}
+          }
+        },
+        {
+          "name": "Assign CSR to Complaint & Update Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/complaints/1", "host": ["{{baseUrl}}"], "path": ["complaints", "1"]},
+            "body": {"mode": "raw", "raw": "{\"staff_id\": 8, \"status\": \"Investigating\"}"}
+          }
+        },
+        {
+          "name": "Resolve Complaint",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/complaints/1", "host": ["{{baseUrl}}"], "path": ["complaints", "1"]},
+            "body": {"mode": "raw", "raw": "{\"status\": \"Resolved\", \"outcome\": \"Refund issued for ₱500.00\"}"}
+          }
+        },
+        {
+          "name": "Dismiss Complaint",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": {"raw": "{{baseUrl}}/complaints/2", "host": ["{{baseUrl}}"], "path": ["complaints", "2"]},
+            "body": {"mode": "raw", "raw": "{\"status\": \"Dismissed\", \"outcome\": \"No evidence of damage upon inspection\"}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health & Diagnostics",
+      "item": [
+        {
+          "name": "API Health Check",
+          "request": {
+            "method": "GET",
+            "url": {"raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"]}
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api",
+      "type": "string"
+    }
+  ]
+}
