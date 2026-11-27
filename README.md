@@ -47,7 +47,7 @@ Freight-Flow Express is a parcel logistics web app for Cagayan de Oro: customers
     └── test/api.test.js      # Business-rule integration tests
 ```
 
-> `BackendITCC33/`, `FrontendITCC14/`, `feature/`, the root `Freight-Flow … Frame N.html` mock-ups and the root `openapi.yaml` / `ITCC14API_FreightFlow_Final.yaml` are earlier per-member drafts kept for reference. They are not used by the app; `backend/` and `frontend/` supersede them.
+> The root `Freight-Flow … Frame N.html` mock-ups and the root `openapi.yaml` / `ITCC14API_FreightFlow_Final.yaml` are earlier drafts kept for reference. They are not used by the app.
 
 ## Run locally
 
