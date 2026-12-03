@@ -12,7 +12,8 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="css/ff.css" />
   <script src="js/api.js"></script>
-
+  <script src="js/shell-extras.js"></script>
+  
   <style>
     /* Payment method radio cards (page-specific) */
     .pay-card { display: flex; align-items: center; gap: 10px; border: 1px solid #CBD5E1; border-radius: 12px; padding: 12px; cursor: pointer; transition: all .15s; background: #fff; }
@@ -105,7 +106,27 @@
                   <select id="receiver_id" name="receiver_id" class="field" required>
                     <option value="">Loading receivers…</option>
                   </select>
+                  <p id="receiverContactHint" class="hidden text-xs text-slate-500 mt-1 font-mono"></p>
                   <p class="err" data-err="receiver_id">Choose who will receive the parcel.</p>
+
+                  <!-- Custom Receiver Fields (shown when "+ Other / Custom receiver name…" is selected) -->
+                  <div id="customReceiverWrap" class="hidden mt-2 space-y-2">
+                    <div>
+                      <label for="custom_receiver_name" class="sr-only">Custom Receiver Name</label>
+                      <input id="custom_receiver_name" name="custom_receiver_name" type="text" class="field" maxlength="100" placeholder="Enter receiver's full name…" />
+                      <p class="err" data-err="custom_receiver_name">Enter the custom receiver's full name.</p>
+                    </div>
+                    <div>
+                      <label for="custom_receiver_phone" class="sr-only">Custom Receiver Contact Number</label>
+                      <input id="custom_receiver_phone" name="custom_receiver_phone" type="tel" inputmode="tel" class="field font-mono" maxlength="20" placeholder="Enter receiver's contact number (e.g., 09171234567)…" />
+                      <p class="err" data-err="custom_receiver_phone">Enter a valid contact number for the receiver (7–20 digits).</p>
+                    </div>
+                    <div>
+                      <label for="custom_receiver_address" class="sr-only">Custom Receiver Address</label>
+                      <input id="custom_receiver_address" name="custom_receiver_address" type="text" class="field" maxlength="200" placeholder="Enter receiver's delivery address…" />
+                      <p class="err" data-err="custom_receiver_address">Enter the custom receiver's delivery address.</p>
+                    </div>
+                  </div>
                 </div>
                 <div class="sm:col-span-2">
                   <label for="item_name" class="label">Item name <span class="key">item_name</span></label>
@@ -223,6 +244,11 @@
       const w = Number(v);
       return v !== '' && Number.isFinite(w) && w >= 0.01 && w <= 999.99 ? w : null;
     };
+    const isValidPhone = (v) => {
+      const trimmed = String(v || '').trim();
+      const digits = trimmed.replace(/\D/g, '');
+      return digits.length >= 7 && digits.length <= 15 && /^[0-9+\-\s()]+$/.test(trimmed);
+    };
     function updateFee() {
       const w = parseWeight($('weight').value);
       const weightCents = w === null ? 0 : FF.shippingFeeCents(w) - 10000;
@@ -232,6 +258,35 @@
       return w === null ? null : (10000 + weightCents) / 100;
     }
     $('weight').addEventListener('input', updateFee);
+
+    // ---------- Custom Receiver Toggle ----------
+    function toggleCustomReceiver() {
+      const sel = $('receiver_id');
+      const isCustom = sel.value === '__custom__';
+      $('customReceiverWrap').classList.toggle('hidden', !isCustom);
+
+      const hint = $('receiverContactHint');
+      const opt = sel.selectedOptions[0];
+      if (!isCustom && sel.value && opt?.dataset?.phone) {
+        hint.textContent = `Contact: ${opt.dataset.phone}`;
+        hint.classList.remove('hidden');
+      } else {
+        hint.textContent = '';
+        hint.classList.add('hidden');
+      }
+
+      if (isCustom) {
+        $('custom_receiver_name').focus();
+      } else {
+        $('custom_receiver_name').value = '';
+        $('custom_receiver_phone').value = '';
+        $('custom_receiver_address').value = '';
+        setInvalid('custom_receiver_name', false);
+        setInvalid('custom_receiver_phone', false);
+        setInvalid('custom_receiver_address', false);
+      }
+    }
+    $('receiver_id').addEventListener('change', toggleCustomReceiver);
 
     // ---------- Load branches, receivers and the signed-in customer ----------
     let branches = [];
@@ -258,9 +313,12 @@
         updateAccountBadge(c);
 
         const others = cu.data.filter((x) => x.customer_id !== c.customer_id);
-        $('receiver_id').innerHTML = '<option value="">Select a receiver…</option>' + others.map((x) =>
-          `<option value="${x.customer_id}" data-name="${FF.esc(x.name)}">${FF.esc(x.name)}</option>`).join('');
+        $('receiver_id').innerHTML = '<option value="">Select a receiver…</option>'
+          + others.map((x) => `<option value="${x.customer_id}" data-name="${FF.esc(x.name)}" data-phone="${FF.esc(x.contact_number || '')}">${FF.esc(x.name)}</option>`).join('')
+          + '<option value="__custom__">+ Other / Custom receiver name…</option>';
+
         if (others[0]) $('receiver_id').value = others.find((x) => x.name === 'Juan Dela Cruz')?.customer_id ?? others[0].customer_id;
+        toggleCustomReceiver();
 
         $('submitBtn').disabled = false;
         await loadTracker();
@@ -322,19 +380,26 @@
     }
 
     // ---------- Validation ----------
-    const FIELDS = ['branch_id', 'receiver_id', 'item_name', 'weight'];
+    const FIELDS = ['branch_id', 'receiver_id', 'custom_receiver_name', 'custom_receiver_phone', 'custom_receiver_address', 'item_name', 'weight'];
     function setInvalid(id, bad, message) {
       const input = $(id);
+      if (!input) return;
       input.classList.toggle('invalid', bad);
       input.setAttribute('aria-invalid', bad ? 'true' : 'false');
       const err = document.querySelector(`[data-err="${id}"]`);
-      if (message) err.textContent = message;
-      err.classList.toggle('show', bad);
+      if (err) {
+        if (message) err.textContent = message;
+        err.classList.toggle('show', bad);
+      }
     }
     function validate() {
+      const isCustom = $('receiver_id').value === '__custom__';
       const ok = {
         branch_id: $('branch_id').value !== '',
         receiver_id: $('receiver_id').value !== '',
+        custom_receiver_name: !isCustom || $('custom_receiver_name').value.trim().length > 0,
+        custom_receiver_phone: !isCustom || isValidPhone($('custom_receiver_phone').value),
+        custom_receiver_address: !isCustom || $('custom_receiver_address').value.trim().length > 0,
         item_name: $('item_name').value.trim().length > 0 && $('item_name').value.length <= 100,
         weight: parseWeight($('weight').value) !== null,
       };
@@ -353,13 +418,41 @@
 
       const amount = updateFee();
       const method = form.payment_method.value;
-      const receiverId = Number($('receiver_id').value);
+      const isCustom = $('receiver_id').value === '__custom__';
       btn.disabled = true;
       $('submitLabel').textContent = 'Processing payment…';
       $('result').classList.add('hidden');
 
       let booking = null;
       try {
+        let receiverId = Number($('receiver_id').value);
+        let receiverName = $('receiver_id').selectedOptions[0]?.dataset?.name || 'Receiver';
+
+        // If custom receiver details are entered, create a Retail customer record first to get a valid receiver_id
+        if (isCustom) {
+          const fullName = $('custom_receiver_name').value.trim();
+          const phone = $('custom_receiver_phone').value.trim();
+          const addr = $('custom_receiver_address').value.trim();
+          const parts = fullName.split(/\s+/);
+          const firstName = parts[0];
+          const lastName = parts.slice(1).join(' ') || 'Recipient';
+          const slug = fullName.toLowerCase().replace(/[^a-z0-9]/g, '') || 'receiver';
+
+          const newCustomer = await FF.api.post('/customers', {
+            account_type: 'Retail',
+            name: fullName,
+            first_name: firstName,
+            last_name: lastName,
+            address: addr,
+            residential_address: addr,
+            contact_information: `${slug}${Math.floor(100 + Math.random() * 900)}@recipient.local`,
+            contact_number: phone,
+          }, { silent: true });
+
+          receiverId = newCustomer.customer_id;
+          receiverName = newCustomer.name || fullName;
+        }
+
         // 1) Booking starts Pending until its payment is verified
         booking = await FF.api.post('/bookings', { customer_id: customerId, branch_id: Number($('branch_id').value) }, { silent: true });
         // 2) Parcel under that booking (system generates FF-TRK-XXXXXX)
@@ -371,7 +464,7 @@
         // Show the Pending state while the payment goes through
         await renderParcel({
           ...parcel, branch_name: $('branch_id').selectedOptions[0].textContent.replace(/^\d+ - /, '').replace(/ \(.*\)$/, ''),
-          receiver_name: $('receiver_id').selectedOptions[0].dataset.name, booking_status: 'Pending', payment: null,
+          receiver_name: receiverName, booking_status: 'Pending', payment: null,
         });
 
         // 3) 1:1 payment as Paid -> backend confirms the booking and moves the parcel to Booked
@@ -382,6 +475,11 @@
         const fresh = await FF.apiFetch('/parcels/' + parcel.parcel_id, { query: { include: 'details' } });
         await renderParcel(fresh, { 0: 'Booking created', 1: 'Payment verified' });
         await loadTracker(parcel.parcel_id);
+
+        // If a new custom receiver was created, reload the dropdown so they appear in the list
+        if (isCustom) {
+          await loadForm();
+        }
 
         $('resBooking').textContent = '#' + booking.booking_id;
         $('resTrk').textContent = parcel.tracking_number;

@@ -6,18 +6,36 @@ const { str, posInt, oneOf } = require('../lib/validate');
 
 const router = express.Router();
 
-async function staffFields(body, { partial }) {
+async function staffFields(body, { partial }, existing = null) {
   const details = [];
   const out = {
     branch_id: posInt(details, body, 'branch_id', { required: !partial }),
     name: str(details, body, 'name', { max: 100, required: !partial }),
     role: oneOf(details, body, 'role', ENUMS.STAFF_ROLES, { required: !partial }),
     permission_level: oneOf(details, body, 'permission_level', ENUMS.PERMISSION_LEVELS, { required: !partial }),
+    availability_status: oneOf(details, body, 'availability_status', ENUMS.AVAILABILITY_STATUSES, { required: false }),
+    availability_reason: str(details, body, 'availability_reason', { max: 250, required: false, nullable: true }),
   };
   if (out.branch_id !== undefined && !(await Branch.exists({ branch_id: out.branch_id }))) {
     details.push({ field: 'branch_id', issue: 'branch_id must reference an existing branch.' });
   }
+
+  const nextStatus = out.availability_status ?? existing?.availability_status ?? 'Available';
+  const nextReason = out.availability_reason !== undefined
+    ? (out.availability_reason || '')
+    : (existing?.availability_reason || '');
+
+  if (nextStatus === 'Excused' && !nextReason.trim()) {
+    details.push({ field: 'availability_reason', issue: 'Provide a reason when status is set to Excused.' });
+  }
   if (details.length) throw validation(details);
+
+  if (nextStatus !== 'Excused') {
+    out.availability_reason = '';
+  } else if (out.availability_reason !== undefined) {
+    out.availability_reason = nextReason.trim();
+  }
+
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined));
 }
 
@@ -47,7 +65,7 @@ router.get('/:staff_id', async (req, res) => res.json(await findStaff(req.params
 
 router.put('/:staff_id', async (req, res) => {
   const staff = await findStaff(req.params.staff_id);
-  staff.set(await staffFields(req.body || {}, { partial: false }));
+  staff.set(await staffFields(req.body || {}, { partial: false }, staff));
   await staff.save();
   res.json(staff);
 });
@@ -55,7 +73,7 @@ router.put('/:staff_id', async (req, res) => {
 router.patch('/:staff_id', async (req, res) => {
   const staff = await findStaff(req.params.staff_id);
   if (!Object.keys(req.body || {}).length) throw badRequest('Provide at least one field to update.');
-  staff.set(await staffFields(req.body, { partial: true }));
+  staff.set(await staffFields(req.body, { partial: true }, staff));
   await staff.save();
   res.json(staff);
 });

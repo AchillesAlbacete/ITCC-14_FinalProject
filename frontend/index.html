@@ -118,6 +118,12 @@
                 <p class="err" data-err="contact_info"></p>
               </div>
               <div>
+                <label class="label" for="r-password">Password</label>
+                <input class="field" id="r-password" data-field="password" type="password" required minlength="6" maxlength="128" placeholder="At least 6 characters" autocomplete="new-password">
+                <p class="text-xs text-slate-400 mt-1">Minimum 6 characters &mdash; required to log in later.</p>
+                <p class="err" data-err="password"></p>
+              </div>
+              <div>
                 <label class="label" for="r-address">Address</label>
                 <input class="field" id="r-address" data-field="address" required maxlength="200" placeholder="128 Mabini St, Brgy. Poblacion, Cagayan de Oro City" autocomplete="street-address">
                 <p class="err" data-err="address"></p>
@@ -135,7 +141,7 @@
   <footer class="bg-white border-t border-line">
     <div class="px-6 sm:px-10 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
       <span>&copy; 2026 Freight-Flow Express &bull; Cagayan de Oro City</span>
-      <span>ITCC-14 Final Project &bull; Demo-grade login: the password is not verified.</span>
+      <span>ITCC-14 Final Project &bull; Authenticated Customer Portal</span>
     </div>
   </footer>
 </div>
@@ -209,12 +215,21 @@
     // Native validation on visible (enabled) inputs only
     let firstBad = null;
     form.querySelectorAll('input[data-field]:not(:disabled)').forEach((i) => {
+      if (i.dataset.field === 'password') return;
       if (i.required && !i.value.trim()) { showError(i, 'This field is required.'); if (!firstBad) firstBad = i; }
     });
+    const rawPassword = FF.$('r-password').value;
+    if (!rawPassword) {
+      showError(FF.$('r-password'), 'Password is required.');
+      if (!firstBad) firstBad = FF.$('r-password');
+    } else if (rawPassword.length < 6) {
+      showError(FF.$('r-password'), 'Password must be at least 6 characters.');
+      if (!firstBad) firstBad = FF.$('r-password');
+    }
     if (firstBad) { firstBad.focus(); return; }
 
     const v = (f) => { const el = form.querySelector(`[data-field="${f}"]:not(:disabled)`); return el ? el.value.trim() : ''; };
-    const payload = { account_type: type, contact_info: v('contact_info'), address: v('address') };
+    const payload = { account_type: type, contact_info: v('contact_info'), password: rawPassword, address: v('address') };
     if (type === 'Retail') {
       payload.first_name = v('first_name'); payload.last_name = v('last_name');
       payload.name = `${payload.first_name} ${payload.last_name}`.trim();

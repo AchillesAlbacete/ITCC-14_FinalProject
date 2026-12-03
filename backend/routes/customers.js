@@ -25,7 +25,21 @@ function normalizeBody(body) {
   const b = { ...body };
   if (b.contact_info === undefined && b.contact_information !== undefined) b.contact_info = b.contact_information;
   delete b.contact_information;
+  delete b.password_hash;
   return b;
+}
+
+// Validates an optional incoming plain-text password before hashing it onto the model.
+function validatePassword(password, { allowEmpty = true } = {}) {
+  if (password === undefined) return null;
+  if (allowEmpty && (password === null || password === '')) return null;
+  if (typeof password !== 'string' || password.length < 6) {
+    throw validation([{ field: 'password', issue: 'password must be at least 6 characters.' }]);
+  }
+  if (password.length > 128) {
+    throw validation([{ field: 'password', issue: 'password must be at most 128 characters.' }]);
+  }
+  return password;
 }
 
 // Validates a full (create/replace) or partial (patch) payload for `type`; returns the clean field set.
@@ -108,9 +122,12 @@ router.post('/', async (req, res) => {
   if (!ENUMS.ACCOUNT_TYPES.includes(body.account_type)) {
     throw validation([{ field: 'account_type', issue: `account_type must be one of: ${ENUMS.ACCOUNT_TYPES.join(', ')}.` }]);
   }
+  const password = validatePassword(body.password, { allowEmpty: true });
   const fields = validateCustomer(body, body.account_type, { partial: false });
   await assertContactFree(fields.contact_info);
-  const customer = await TYPE_MODELS[body.account_type].create({ customer_id: await nextId('customer_id'), ...fields });
+  const customer = new TYPE_MODELS[body.account_type]({ customer_id: await nextId('customer_id'), ...fields });
+  if (password) customer.setPassword(password);
+  await customer.save();
   res.status(201).json(customer);
 });
 
@@ -124,12 +141,14 @@ router.put('/:customer_id', async (req, res) => {
   if (body.account_type !== customer.account_type) {
     throw validation([{ field: 'account_type', issue: `account_type cannot be changed (current: ${customer.account_type}).` }]);
   }
+  const password = validatePassword(body.password, { allowEmpty: true });
   const fields = validateCustomer(body, customer.account_type, { partial: false });
   await assertContactFree(fields.contact_info, customer.customer_id);
   // Full replacement: clear optional subtype fields that were omitted
   if (customer.account_type === 'E-Commerce' && fields.return_address_override === undefined) fields.return_address_override = null;
   if (customer.account_type === 'Non-Profit' && fields.donor_reference_codes === undefined) fields.donor_reference_codes = [];
   customer.set(fields);
+  if (password) customer.setPassword(password);
   await customer.save();
   res.json(customer);
 });
@@ -142,6 +161,7 @@ router.patch('/:customer_id', async (req, res) => {
   }
   delete body.account_type;
   if (!Object.keys(body).length) throw badRequest('Provide at least one field to update.');
+  const password = validatePassword(body.password, { allowEmpty: false });
   const fields = validateCustomer(body, customer.account_type, { partial: true });
   if (fields.contact_info) await assertContactFree(fields.contact_info, customer.customer_id);
   // Keep a Retail account's display name in sync when only first/last name change
@@ -149,6 +169,7 @@ router.patch('/:customer_id', async (req, res) => {
     fields.name = `${fields.first_name ?? customer.first_name} ${fields.last_name ?? customer.last_name}`.slice(0, 100);
   }
   customer.set(fields);
+  if (password) customer.setPassword(password);
   await customer.save();
   res.json(customer);
 });

@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script><script src="https://unpkg.com/lucide@latest"></script>
 <link rel="stylesheet" href="css/ff.css"><script src="js/api.js"></script>
+<script src="js/shell-extras.js"></script>
 <style>
   .perm-chip { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
   .perm-admin { background: #0F172A; color: #fff; }
@@ -58,7 +59,7 @@
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 class="text-lg font-bold">Staff Management</h2>
-          <p class="text-sm text-slate-500 mt-0.5">Branch assignments &amp; access control</p>
+          <p class="text-sm text-slate-500 mt-0.5">Branch assignments, availability &amp; access control</p>
         </div>
         <button type="button" id="addStaff" class="btn btn-primary"><i data-lucide="user-plus" class="w-4 h-4"></i> Add staff</button>
       </div>
@@ -79,10 +80,10 @@
     </div>
     <div id="sNote" class="hidden" role="alert"></div>
     <div class="overflow-x-auto">
-      <table class="ledger w-full min-w-[820px]">
+      <table class="ledger w-full min-w-[940px]">
         <thead><tr>
           <th scope="col">ID</th><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Permission</th>
-          <th scope="col">Branch</th><th scope="col" class="!text-right">Actions</th>
+          <th scope="col">Branch</th><th scope="col">Availability</th><th scope="col" class="!text-right">Actions</th>
         </tr></thead>
         <tbody id="sBody"></tbody>
       </table>
@@ -98,9 +99,21 @@ const $ = FF.$, esc = FF.esc;
 const state = { branches: [], staff: [], bookingsByBranch: {}, flash: null, loaded: false };
 const ROLE_LABEL = { Manager: 'Manager', Courier: 'Courier', 'Customer Service Representative': 'CSR' };
 const ROLE_BADGE = { Manager: 'badge-blue', Courier: 'badge-slate', 'Customer Service Representative': 'badge-blue' };
+const AVAIL_DOT = { Available: 'bg-emerald-500', Excused: 'bg-amber-400', Absent: 'bg-rose-500' };
 
 const skelRows = (cols) => `<tr><td colspan="${cols}"><div class="skeleton h-6 mb-3"></div><div class="skeleton h-6 mb-3"></div><div class="skeleton h-6"></div></td></tr>`;
 const branchName = (id) => (state.branches.find((b) => b.branch_id === id) || {}).branch_name || `Branch #${id}`;
+
+function availabilityHtml(s) {
+  const st = s.availability_status || 'Available';
+  const dot = AVAIL_DOT[st] || AVAIL_DOT.Available;
+  const reason = st === 'Excused' && s.availability_reason
+    ? `<div class="text-xs text-amber-800 mt-0.5 max-w-[200px] truncate" title="${esc(s.availability_reason)}">${esc(s.availability_reason)}</div>`
+    : '';
+  return `<div class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700">
+    <span class="w-2.5 h-2.5 rounded-full ${dot} shrink-0"></span><span>${esc(st)}</span>
+  </div>${reason}`;
+}
 
 // ------------------------------------------------------------------ tabs
 function selectTab(name, focus) {
@@ -135,7 +148,7 @@ document.addEventListener('click', (e) => { const d = e.target.closest('[data-di
 
 // ------------------------------------------------------------------ data
 async function load() {
-  $('bBody').innerHTML = skelRows(7); $('sBody').innerHTML = skelRows(6);
+  $('bBody').innerHTML = skelRows(7); $('sBody').innerHTML = skelRows(7);
   try {
     const [br, st, dash] = await Promise.all([
       FF.apiFetch('/branches', { query: { limit: 100 }, silent: true }),
@@ -195,7 +208,7 @@ function renderStaff() {
   const q = $('sSearch').value.trim().toLowerCase(), br = $('sBranch').value, role = $('sRole').value;
   const rows = state.staff.filter((s) => (!br || String(s.branch_id) === br) && (!role || s.role === role) && (!q || s.name.toLowerCase().includes(q)));
   $('sCount').textContent = `Showing ${rows.length} of ${state.staff.length} staff members`;
-  if (!rows.length) { $('sBody').innerHTML = `<tr><td colspan="6" class="empty">${state.staff.length ? 'No staff match your filters.' : 'No staff yet. Add your first team member.'}</td></tr>`; return; }
+  if (!rows.length) { $('sBody').innerHTML = `<tr><td colspan="7" class="empty">${state.staff.length ? 'No staff match your filters.' : 'No staff yet. Add your first team member.'}</td></tr>`; return; }
   $('sBody').innerHTML = rows.map((s) => {
     const me = s.staff_id === session.staff_id;
     return `<tr class="${state.flash === 's' + s.staff_id ? 'flash' : ''}">
@@ -204,6 +217,7 @@ function renderStaff() {
       <td><span class="badge ${ROLE_BADGE[s.role] || 'badge-slate'}" title="${esc(s.role)}">${esc(ROLE_LABEL[s.role] || s.role)}</span></td>
       <td><span class="perm-chip ${s.permission_level === 'Admin' ? 'perm-admin' : 'perm-staff'}">${esc(s.permission_level)}</span></td>
       <td class="text-slate-600">${esc(branchName(s.branch_id))}</td>
+      <td>${availabilityHtml(s)}</td>
       <td class="text-right">${actionBtns('s', s.staff_id, s.name, me ? 'disabled title="You cannot delete the account you are signed in as"' : '')}</td></tr>`;
   }).join('');
   state.flash = state.flash && state.flash[0] === 's' ? null : state.flash;
@@ -285,25 +299,54 @@ function branchForm(b) {
 function staffForm(s) {
   if (!state.branches.length) { FF.toast('Add a branch first; every staff member must belong to one.', 'warning', { title: 'No branches yet' }); return; }
   const opt = (val, label, cur) => `<option value="${esc(val)}" ${cur === val ? 'selected' : ''}>${esc(label)}</option>`;
-  openForm({
+  const curAvail = s?.availability_status || 'Available';
+  const curReason = s?.availability_reason || '';
+  const m = openForm({
     title: s ? `Edit staff #${s.staff_id}` : 'Add staff',
-    intro: s ? 'Update this team member\'s assignment and access.' : 'Create a team member and assign them to a branch.',
+    intro: s ? 'Update this team member\'s assignment, availability, and access.' : 'Create a team member and assign them to a branch.',
     submitLabel: s ? 'Save changes' : 'Create staff',
     fields:
       fieldHtml({ id: 'f-sn', label: 'Full name', key: 'name', input: `<input id="f-sn" name="name" class="field" maxlength="100" required data-autofocus value="${esc(s ? s.name : '')}">` }) +
       fieldHtml({ id: 'f-sb', label: 'Assigned branch', key: 'branch_id', input: `<select id="f-sb" name="branch_id" class="field">${state.branches.map((b) => `<option value="${b.branch_id}" ${s && s.branch_id === b.branch_id ? 'selected' : ''}>${esc(b.branch_name)}</option>`).join('')}</select>` }) +
       `<div class="grid sm:grid-cols-2 gap-x-4">` +
       fieldHtml({ id: 'f-sr', label: 'Role', key: 'role', input: `<select id="f-sr" name="role" class="field">${opt('Manager', 'Manager', s && s.role)}${opt('Courier', 'Courier', s ? s.role : 'Courier')}${opt('Customer Service Representative', 'Customer Service Rep.', s && s.role)}</select>` }) +
-      fieldHtml({ id: 'f-sp', label: 'Permission level', key: 'permission_level', input: `<select id="f-sp" name="permission_level" class="field">${opt('Staff', 'Staff', s ? s.permission_level : 'Staff')}${opt('Admin', 'Admin', s && s.permission_level)}</select>` }) + `</div>`,
-    async onSubmit(data, m) {
-      const body = { branch_id: Number(data.branch_id), name: data.name.trim(), role: data.role, permission_level: data.permission_level };
+      fieldHtml({ id: 'f-sp', label: 'Permission level', key: 'permission_level', input: `<select id="f-sp" name="permission_level" class="field">${opt('Staff', 'Staff', s ? s.permission_level : 'Staff')}${opt('Admin', 'Admin', s && s.permission_level)}</select>` }) + `</div>` +
+      fieldHtml({
+        id: 'f-sav',
+        label: 'Availability status',
+        key: 'availability_status',
+        input: `<select id="f-sav" name="availability_status" class="field">${opt('Available', 'Available', curAvail)}${opt('Excused', 'Excused', curAvail)}${opt('Absent', 'Absent', curAvail)}</select>`,
+      }) +
+      `<div id="f-sreason-wrap" class="${curAvail === 'Excused' ? '' : 'hidden'}">` +
+      fieldHtml({
+        id: 'f-sreason',
+        label: 'Excuse reason',
+        key: 'availability_reason',
+        input: `<input id="f-sreason" name="availability_reason" class="field" maxlength="250" placeholder="e.g., Medical checkup emailed to Manager" value="${esc(curReason)}">`,
+        hint: 'Required when Excused is selected.',
+      }) + `</div>`,
+    async onSubmit(data, modal) {
+      const body = {
+        branch_id: Number(data.branch_id),
+        name: data.name.trim(),
+        role: data.role,
+        permission_level: data.permission_level,
+        availability_status: data.availability_status,
+        availability_reason: data.availability_status === 'Excused' ? (data.availability_reason || '').trim() : '',
+      };
       const saved = s
         ? await FF.apiFetch('/staff/' + s.staff_id, { method: 'PUT', body })
         : await FF.apiFetch('/staff', { method: 'POST', body });
-      m.close(true);
+      modal.close(true);
       FF.toast(s ? `${saved.name} updated.` : `${saved.name} added (staff #${saved.staff_id}).`, 'success');
       await afterMutation('s' + saved.staff_id);
     },
+  });
+  const avSel = m.panel.querySelector('#f-sav');
+  const reasonWrap = m.panel.querySelector('#f-sreason-wrap');
+  avSel.addEventListener('change', () => {
+    reasonWrap.classList.toggle('hidden', avSel.value !== 'Excused');
+    if (avSel.value === 'Excused') m.panel.querySelector('#f-sreason').focus();
   });
 }
 

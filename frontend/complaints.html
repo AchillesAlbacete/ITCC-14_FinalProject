@@ -8,6 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script><script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="css/ff.css"><script src="js/api.js"></script>
+<script src="js/shell-extras.js"></script>
 </head>
 <body class="text-slate-900 antialiased">
 <div id="ff-sidebar"></div>
@@ -169,12 +170,19 @@
 
   function rowActions(c) {
     const id = c.complaint_id;
+    const isAssignedCsr = !IS_MANAGER && Number(c.staff_id) === Number(session.staff_id);
     if (c.status === 'Pending') {
       if (IS_MANAGER) return `<label class="sr-only" for="as-${id}">Assign CSR for ticket #${id}</label><select id="as-${id}" class="field !py-1.5 !text-[13px] !w-40" data-assign="${id}"><option value="">Assign CSR…</option>${csrOptions(null)}</select>`;
       return `<button type="button" class="btn btn-primary btn-sm" data-take="${id}"><i data-lucide="hand" class="w-3.5 h-3.5"></i> Take ticket</button>`;
     }
     if (c.status === 'Investigating') {
+      if (!IS_MANAGER && !isAssignedCsr) {
+        return `<span class="text-xs font-medium text-slate-400">Assigned to ${esc(c.staff_name || 'another CSR')}</span>`;
+      }
       return `<div class="inline-flex gap-2"><button type="button" class="btn btn-success btn-sm" data-resolve="${id}">Resolve</button><button type="button" class="btn btn-outline btn-sm" data-dismiss="${id}">Dismiss</button></div>`;
+    }
+    if (!IS_MANAGER && !isAssignedCsr) {
+      return `<span class="text-xs text-slate-400">Closed by ${esc(c.staff_name || 'assigned CSR')}</span>`;
     }
     return `<button type="button" class="btn btn-outline btn-sm" data-reopen="${id}"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reopen</button>`;
   }
@@ -212,7 +220,8 @@
 
   // ---------- mutations
   async function update(c, body, successMsg) {
-    const res = await FF.apiFetch('/complaints/' + c.complaint_id, { method: 'PATCH', body, silent: true });
+    const payload = { ...body, actor_staff_id: session.staff_id };
+    const res = await FF.apiFetch('/complaints/' + c.complaint_id, { method: 'PATCH', body: payload, silent: true });
     Object.assign(c, res, { staff_name: res.staff_id ? csrName(res.staff_id) : null });
     if (successMsg) FF.toast(successMsg, 'success');
     afterChange(c.complaint_id);
@@ -322,13 +331,25 @@
     const c = find(drawer.id), body = drawer.m.panel.querySelector('#drawerBody');
     if (!c) { drawer.m.close(); return; }
     const id = c.complaint_id;
+    const isAssignedCsr = !IS_MANAGER && Number(c.staff_id) === Number(session.staff_id);
+    const canAct = IS_MANAGER || isAssignedCsr;
     const sec = (t) => `<h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">${t}</h3>`;
     let actions = '';
     if (c.status === 'Pending' || c.status === 'Investigating') {
       if (IS_MANAGER) actions += `<div class="w-full"><label class="label" for="dAssign">${c.staff_id ? 'Reassign handler' : 'Assign handler'}</label><select id="dAssign" class="field"><option value="">Select a CSR…</option>${csrOptions(c.staff_id)}</select></div>`;
       else if (c.status === 'Pending') actions += `<button type="button" class="btn btn-primary" data-d="take"><i data-lucide="hand" class="w-4 h-4"></i> Take ticket</button>`;
-      actions += `<button type="button" class="btn btn-success" data-d="resolve">Resolve</button><button type="button" class="btn btn-outline" data-d="dismiss">Dismiss</button>`;
-    } else actions = `<button type="button" class="btn btn-outline" data-d="reopen"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reopen ticket</button>`;
+      if (canAct) {
+        actions += `<button type="button" class="btn btn-success" data-d="resolve">Resolve</button><button type="button" class="btn btn-outline" data-d="dismiss">Dismiss</button>`;
+      } else if (c.status === 'Investigating') {
+        actions += `<p class="text-xs text-slate-500">Assigned to <strong class="text-slate-700">${esc(c.staff_name || 'another CSR')}</strong> — only the assigned CSR handler can resolve or dismiss this ticket.</p>`;
+      }
+    } else {
+      if (canAct) {
+        actions = `<button type="button" class="btn btn-outline" data-d="reopen"><i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reopen ticket</button>`;
+      } else {
+        actions = `<p class="text-xs text-slate-500">Closed by <strong class="text-slate-700">${esc(c.staff_name || 'assigned CSR')}</strong>.</p>`;
+      }
+    }
     body.innerHTML = `
       <div class="p-6">
         <div class="flex items-start justify-between gap-4">
@@ -451,7 +472,17 @@
             ${parcels.map((p) => `<option value="${p.parcel_id}" ${sel && sel.parcel_id === p.parcel_id ? 'selected' : ''}>${esc(p.tracking_number)} — ${esc(p.item_name)}</option>`).join('')}
           </select><div class="err" id="eParcel" role="alert"></div></div>
         <div class="mt-4"><label class="label" for="fCat">Category <span class="text-rose-600">*</span></label>
-          <select id="fCat" class="field"><option value="">Select a category…</option>${CATS.map((c) => `<option>${esc(c)}</option>`).join('')}</select><div class="err" id="eCat" role="alert"></div></div>
+          <select id="fCat" class="field">
+            <option value="">Select a category…</option>
+            ${CATS.map((c) => `<option>${esc(c)}</option>`).join('')}
+            <option value="__custom__">+ Other / Custom category…</option>
+          </select>
+          <div class="err" id="eCat" role="alert"></div>
+          <div id="fCustomCatWrap" class="hidden mt-2">
+            <input id="fCustomCat" type="text" class="field" maxlength="100" placeholder="e.g., Item is rusted, soaked during heavy weather…" />
+            <div class="err" id="eCustomCat" role="alert"></div>
+          </div>
+        </div>
         <div class="mt-4"><label class="label" for="fDesc">Description <span class="text-rose-600">*</span></label>
           <textarea id="fDesc" class="field" maxlength="2000" placeholder="Tell us what happened…" aria-describedby="eDesc fCount"></textarea>
           <div class="flex justify-between"><div class="err" id="eDesc" role="alert"></div><div class="text-xs text-slate-400 ml-auto" id="fCount">0 / 2000</div></div></div>
@@ -462,8 +493,21 @@
       </form>`,
     });
     const p = m.panel, q = (s) => p.querySelector(s);
+
+    const toggleCustomCat = () => {
+      const isCustom = q('#fCat').value === '__custom__';
+      q('#fCustomCatWrap').classList.toggle('hidden', !isCustom);
+      if (isCustom) {
+        q('#fCustomCat').focus();
+      } else {
+        q('#fCustomCat').value = '';
+        setErr('custom_category', '');
+      }
+    };
+    q('#fCat').addEventListener('change', toggleCustomCat);
+
     q('#fDesc').addEventListener('input', () => { q('#fCount').textContent = `${q('#fDesc').value.length} / 2000`; });
-    const FIELDS = { parcel_id: ['eParcel', 'fParcel'], category: ['eCat', 'fCat'], description: ['eDesc', 'fDesc'] };
+    const FIELDS = { parcel_id: ['eParcel', 'fParcel'], category: ['eCat', 'fCat'], custom_category: ['eCustomCat', 'fCustomCat'], description: ['eDesc', 'fDesc'] };
     const setErr = (field, msg) => {
       const m2 = FIELDS[field]; if (!m2) return false;
       q('#' + m2[0]).textContent = msg || ''; q('#' + m2[0]).classList.toggle('show', !!msg); q('#' + m2[1]).classList.toggle('invalid', !!msg);
@@ -472,11 +516,24 @@
     q('#fileForm').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       Object.keys(FIELDS).forEach((f) => setErr(f, ''));
-      const body = { customer_id: session.customer_id, parcel_id: Number(q('#fParcel').value) || null, category: q('#fCat').value, description: q('#fDesc').value.trim() };
+
+      const rawCat = q('#fCat').value;
+      const isCustomCat = rawCat === '__custom__';
+      const customCatText = q('#fCustomCat').value.trim();
+      const rawDesc = q('#fDesc').value.trim();
+
+      const body = {
+        customer_id: session.customer_id,
+        parcel_id: Number(q('#fParcel').value) || null,
+        category: isCustomCat ? 'Damaged Item' : rawCat,
+        description: isCustomCat && customCatText ? `[Custom Category: ${customCatText}] ${rawDesc}` : rawDesc,
+      };
+
       let bad = false;
       if (!body.parcel_id) { setErr('parcel_id', 'Select the parcel this complaint is about.'); bad = true; }
-      if (!body.category) { setErr('category', 'Select a category.'); bad = true; }
-      if (!body.description) { setErr('description', 'Describe the problem.'); bad = true; }
+      if (!rawCat) { setErr('category', 'Select a category.'); bad = true; }
+      if (isCustomCat && !customCatText) { setErr('custom_category', 'Enter a custom category.'); bad = true; }
+      if (!rawDesc) { setErr('description', 'Describe the problem.'); bad = true; }
       if (bad) return (q('.invalid') || q('#fParcel')).focus();
       const btn = q('#fSubmit'); btn.disabled = true;
       try {

@@ -4,7 +4,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script><script src="https://unpkg.com/lucide@latest"></script>
-<link rel="stylesheet" href="css/ff.css"><script src="js/api.js"></script></head>
+<link rel="stylesheet" href="css/ff.css"><script src="js/api.js"></script>
+<script src="js/shell-extras.js"></script></head>
 <body class="text-slate-900 antialiased">
 <div id="ff-sidebar"></div>
 <div class="lg:pl-64 min-h-screen flex flex-col"><div id="ff-topbar"></div>
@@ -234,6 +235,12 @@ $('rows').addEventListener('click', (e) => {
 function openDrawer(p) {
   const row = (label, value) => `<div class="flex justify-between gap-4 py-2.5 text-sm"><dt class="text-slate-500 shrink-0">${label}</dt><dd class="font-medium text-right break-words min-w-0">${value}</dd></div>`;
   const courier = p.courier ? FF.esc(p.courier.name) : '<span class="text-slate-400 font-normal">Not yet assigned</span>';
+  const receiverPhone = p.receiver_contact_number
+    ? row('Receiver contact', `<a href="tel:${FF.esc(p.receiver_contact_number.replace(/[^\d+]/g, ''))}" class="mono text-royal hover:underline">${FF.esc(p.receiver_contact_number)}</a>`)
+    : '';
+  const receiverAddress = p.receiver_address
+    ? row('Delivery address', FF.esc(p.receiver_address))
+    : '';
   const pay = p.payment
     ? row('Method', FF.esc(p.payment.payment_method)) + row('Amount', FF.peso(p.payment.amount)) + row('Status', FF.badge(p.payment.payment_status))
     : `<p class="text-sm text-slate-500 py-2.5">No payment recorded yet.</p>`;
@@ -256,6 +263,7 @@ function openDrawer(p) {
       <h3 class="mt-6 text-sm font-bold">Shipment</h3>
       <dl class="divide-y divide-slate-100">
         ${row('From', FF.esc(p.sender_name))}${row('To', FF.esc(p.receiver_name))}
+        ${receiverPhone}${receiverAddress}
         ${row('Branch', FF.esc(p.branch_name || '—'))}${row('Courier', courier)}
         ${row('Booking', `<span class="mono">#${FF.esc(p.booking_id)}</span> ${FF.badge(p.booking_status)}`)}
       </dl>

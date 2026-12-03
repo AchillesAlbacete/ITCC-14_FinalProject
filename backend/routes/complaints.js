@@ -1,6 +1,6 @@
 const express = require('express');
 const { Complaint, Customer, Parcel, Staff, nextId, ENUMS } = require('../models');
-const { notFound, badRequest, validation } = require('../lib/errors');
+const { notFound, conflict, badRequest, validation } = require('../lib/errors');
 const { parseId, optionalId, paginate } = require('../lib/http');
 const { str, posInt, oneOf } = require('../lib/validate');
 const { wants, enrichComplaints } = require('../lib/enrich');
@@ -62,8 +62,17 @@ router.get('/:complaint_id', async (req, res) => {
 router.patch('/:complaint_id', async (req, res) => {
   const complaint = await findComplaint(req.params.complaint_id);
   const body = req.body || {};
-  if (!Object.keys(body).length) throw badRequest('Provide at least one field to update.');
+  const { actor_staff_id, ...updates } = body;
+  if (!Object.keys(updates).length) throw badRequest('Provide at least one field to update.');
   const details = [];
+
+  // Enforce CSR handler ownership when an acting CSR is identified
+  if (actor_staff_id !== undefined && actor_staff_id !== null) {
+    const actor = await Staff.findOne({ staff_id: Number(actor_staff_id) }).lean();
+    if (actor && actor.role === 'Customer Service Representative' && complaint.staff_id !== null && complaint.staff_id !== actor.staff_id) {
+      throw conflict('Only the assigned CSR handler can resolve or modify this complaint.');
+    }
+  }
 
   let staff_id;
   if (body.staff_id === null) staff_id = null;

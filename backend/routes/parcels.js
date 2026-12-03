@@ -8,6 +8,28 @@ const { wants, enrichParcels } = require('../lib/enrich');
 
 const router = express.Router();
 
+// Attaches receiver_contact_number and receiver_address when include=details is requested
+async function enrichParcelsWithContact(rows) {
+  const enriched = await enrichParcels(rows);
+  const receiverIds = [...new Set(enriched.map((p) => p.receiver_id).filter(Boolean))];
+  if (!receiverIds.length) return enriched;
+
+  const customers = await Customer.find({ customer_id: { $in: receiverIds } })
+    .select('customer_id contact_number address residential_address')
+    .lean();
+  const byId = new Map(customers.map((c) => [c.customer_id, c]));
+
+  return enriched.map((p) => {
+    const obj = typeof p.toObject === 'function' ? p.toObject() : { ...p };
+    const rec = byId.get(obj.receiver_id);
+    if (rec) {
+      obj.receiver_contact_number = obj.receiver_contact_number || rec.contact_number || '';
+      obj.receiver_address = obj.receiver_address || rec.address || rec.residential_address || '';
+    }
+    return obj;
+  });
+}
+
 async function findParcel(id) {
   const p = await Parcel.findOne({ parcel_id: parseId(id, 'parcel_id') });
   if (!p) throw notFound('Parcel not found.');
@@ -52,7 +74,7 @@ router.get('/', async (req, res) => {
     filter.parcel_id = { $in: ids };
   }
   if (req.query.search) filter.tracking_number = new RegExp(escapeRegex(req.query.search), 'i');
-  res.json(await paginate(Parcel, filter, req.query, { parcel_id: -1 }, wants(req.query) ? enrichParcels : undefined));
+  res.json(await paginate(Parcel, filter, req.query, { parcel_id: -1 }, wants(req.query) ? enrichParcelsWithContact : undefined));
 });
 
 // Validates ParcelCreate (full) or ParcelUpdate (partial) fields.
@@ -94,7 +116,7 @@ router.post('/', async (req, res) => {
 
 router.get('/:parcel_id', async (req, res) => {
   const parcel = await findParcel(req.params.parcel_id);
-  res.json(wants(req.query) ? (await enrichParcels([parcel]))[0] : parcel);
+  res.json(wants(req.query) ? (await enrichParcelsWithContact([parcel]))[0] : parcel);
 });
 
 async function update(parcel, fields) {

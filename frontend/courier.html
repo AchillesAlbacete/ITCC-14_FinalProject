@@ -8,6 +8,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script><script src="https://unpkg.com/lucide@latest"></script>
   <link rel="stylesheet" href="css/ff.css"><script src="js/api.js"></script>
+  <script src="js/shell-extras.js"></script>
   <style>
     /* page-specific: card flash after a status change */
     .pcard.flash { animation: pflash 1.4s ease-out; }
@@ -133,6 +134,14 @@
     const payHtml = pay
       ? `${FF.badge(pay.payment_status)} <span class="text-slate-600">${esc(pay.payment_method)} • <span class="mono">${FF.peso(pay.amount)}</span></span>`
       : `<span class="text-slate-500">No payment on record</span>`;
+    const phone = (p.receiver_contact_number || '').trim();
+    const phoneHref = phone.replace(/[^\d+]/g, '');
+    const phoneHtml = phone
+      ? `<a href="tel:${esc(phoneHref)}" class="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-royal hover:underline mt-0.5"><i data-lucide="phone" class="w-3.5 h-3.5"></i> ${esc(phone)}</a>`
+      : `<span class="block text-xs text-slate-400 mt-0.5">No contact number on file</span>`;
+    const addrHtml = p.receiver_address
+      ? `<span class="block text-xs text-slate-500 mt-0.5">${esc(p.receiver_address)}</span>`
+      : '';
     return `
     <article class="pcard card p-5 sm:p-6 ${tone}" data-card="${id}" tabindex="-1" aria-label="Parcel ${esc(p.tracking_number)}">
       <div class="flex flex-wrap items-start justify-between gap-3">
@@ -146,7 +155,7 @@
 
       <dl class="mt-4 grid sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
         <div class="flex items-start gap-2"><i data-lucide="package-open" class="w-4 h-4 mt-0.5 text-slate-400 shrink-0"></i><div><dt class="text-xs text-slate-500">Pick up from</dt><dd class="font-medium">${esc(p.sender_name)}</dd></div></div>
-        <div class="flex items-start gap-2"><i data-lucide="map-pin" class="w-4 h-4 mt-0.5 text-slate-400 shrink-0"></i><div><dt class="text-xs text-slate-500">Deliver to</dt><dd class="font-medium">${esc(p.receiver_name)}</dd></div></div>
+        <div class="flex items-start gap-2"><i data-lucide="map-pin" class="w-4 h-4 mt-0.5 text-slate-400 shrink-0"></i><div><dt class="text-xs text-slate-500">Deliver to</dt><dd class="font-medium">${esc(p.receiver_name)}${addrHtml}${phoneHtml}</dd></div></div>
         <div class="flex items-start gap-2"><i data-lucide="building-2" class="w-4 h-4 mt-0.5 text-slate-400 shrink-0"></i><div><dt class="text-xs text-slate-500">Origin branch</dt><dd class="font-medium">${esc(p.branch_name || '—')}</dd></div></div>
         <div class="flex items-start gap-2"><i data-lucide="wallet" class="w-4 h-4 mt-0.5 text-slate-400 shrink-0"></i><div><dt class="text-xs text-slate-500">Payment</dt><dd class="flex flex-wrap items-center gap-2">${payHtml}</dd></div></div>
       </dl>
@@ -248,9 +257,10 @@
   async function markFailed(id) {
     const p = state.parcels.find((x) => x.parcel_id === id);
     if (!p) return;
+    const contactNote = p.receiver_contact_number ? ` (${p.receiver_contact_number})` : '';
     const yes = await FF.confirm({
       title: `Mark ${p.tracking_number} as failed?`,
-      message: `The delivery attempt to ${p.receiver_name} will be recorded as Failed. You can retry the delivery afterwards.`,
+      message: `The delivery attempt to ${p.receiver_name}${contactNote} will be recorded as Failed. You can retry the delivery afterwards.`,
       confirmLabel: 'Mark Failed', danger: true, icon: 'package-x',
     });
     if (yes) advance(id, 'Failed');

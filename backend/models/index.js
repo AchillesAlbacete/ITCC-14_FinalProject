@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
 
@@ -7,12 +8,33 @@ const { Schema } = mongoose;
 const ACCOUNT_TYPES = ['Retail', 'E-Commerce', 'Non-Profit'];
 const STAFF_ROLES = ['Manager', 'Courier', 'Customer Service Representative'];
 const PERMISSION_LEVELS = ['Admin', 'Staff'];
+const AVAILABILITY_STATUSES = ['Available', 'Excused', 'Absent'];
 const BOOKING_STATUSES = ['Pending', 'Confirmed', 'Cancelled'];
 const PAYMENT_METHODS = ['Cash', 'Card', 'GCash', 'Bank Transfer'];
 const PAYMENT_STATUSES = ['Pending', 'Paid', 'Failed', 'Voided'];
 const PARCEL_STATUSES = ['Pending', 'Booked', 'In Transit', 'Out for Delivery', 'Delivered', 'Failed'];
 const COMPLAINT_CATEGORIES = ['Delivery Issue', 'Seller Dispute', 'Billing Issue', 'Damaged Item'];
 const COMPLAINT_STATUSES = ['Pending', 'Investigating', 'Resolved', 'Dismissed'];
+
+// ---------------------------------------------------------------------------
+// Password hashing helpers (salted scrypt + constant-time comparison)
+// ---------------------------------------------------------------------------
+function hashPassword(plainPassword) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derivedKey = crypto.scryptSync(String(plainPassword), salt, 64).toString('hex');
+  return `${salt}:${derivedKey}`;
+}
+
+function verifyPasswordHash(plainPassword, storedHash) {
+  if (!storedHash || typeof storedHash !== 'string' || !storedHash.includes(':')) {
+    return false;
+  }
+  const [salt, keyHex] = storedHash.split(':');
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  const derivedBuf = crypto.scryptSync(String(plainPassword), salt, 64);
+  if (keyBuf.length !== derivedBuf.length) return false;
+  return crypto.timingSafeEqual(keyBuf, derivedBuf);
+}
 
 // ---------------------------------------------------------------------------
 // Auto-increment numeric IDs (customer_id, booking_id, ...) — the spec uses integer keys.
@@ -29,6 +51,7 @@ function cleanJson(doc, ret) {
   delete ret._id;
   delete ret.__v;
   delete ret.is_active;
+  delete ret.password_hash;
   return ret;
 }
 const baseOptions = {
@@ -45,8 +68,17 @@ const customerSchema = new Schema({
   name: { type: String, required: true, maxlength: 100, trim: true },
   contact_info: { type: String, required: true, maxlength: 150, trim: true },
   address: { type: String, required: true, maxlength: 200, trim: true },
+  password_hash: { type: String, default: null, select: false },
 }, { ...baseOptions, discriminatorKey: 'account_type', collection: 'customers',
   toJSON: { transform(doc, ret) { cleanJson(doc, ret); ret.contact_information = ret.contact_info; return ret; } } });
+
+customerSchema.methods.setPassword = function setPassword(plainPassword) {
+  this.password_hash = hashPassword(plainPassword);
+};
+
+customerSchema.methods.verifyPassword = function verifyPassword(plainPassword) {
+  return verifyPasswordHash(plainPassword, this.password_hash);
+};
 
 const Customer = mongoose.model('Customer', customerSchema);
 
@@ -83,6 +115,8 @@ const Staff = mongoose.model('Staff', new Schema({
   name: { type: String, required: true, maxlength: 100, trim: true },
   role: { type: String, required: true, enum: STAFF_ROLES },
   permission_level: { type: String, required: true, enum: PERMISSION_LEVELS },
+  availability_status: { type: String, enum: AVAILABILITY_STATUSES, default: 'Available' },
+  availability_reason: { type: String, maxlength: 250, trim: true, default: '' },
 }, { ...baseOptions, timestamps: false }));
 
 // ---------------------------------------------------------------------------
@@ -161,10 +195,10 @@ async function syncCounters() {
 }
 
 module.exports = {
-  Counter, nextId, syncCounters,
+  Counter, nextId, syncCounters, hashPassword, verifyPasswordHash,
   Customer, Retail, ECommerce, NonProfit, Branch, Staff, Booking, Payment, Parcel, DeliveryTeam, Complaint,
   ENUMS: {
-    ACCOUNT_TYPES, STAFF_ROLES, PERMISSION_LEVELS, BOOKING_STATUSES, PAYMENT_METHODS,
-    PAYMENT_STATUSES, PARCEL_STATUSES, COMPLAINT_CATEGORIES, COMPLAINT_STATUSES,
+    ACCOUNT_TYPES, STAFF_ROLES, PERMISSION_LEVELS, AVAILABILITY_STATUSES, BOOKING_STATUSES,
+    PAYMENT_METHODS, PAYMENT_STATUSES, PARCEL_STATUSES, COMPLAINT_CATEGORIES, COMPLAINT_STATUSES,
   },
 };
